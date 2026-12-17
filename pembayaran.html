@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pembayaran - KomitePay</title>
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+  <header class="nav" id="nav"></header>
+  <div class="inner">
+    <section class="box" id="view"></section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderLayout('tagihan');
+
+  const id = +new URLSearchParams(location.search).get('id');
+  const t = TAGIHAN.find(x => x.id === id);
+  let metode = 'QRIS';
+
+  // Pola dekoratif, bukan QRIS asli
+  function qr(seed) {
+    let x = seed * 9301 + 49297, s = '';
+    const r = () => (x = (x * 9301 + 49297) % 233280) / 233280;
+    const fp = (a, b) => `<rect x="${a}" y="${b}" width="7" height="7"/><rect x="${a+1}" y="${b+1}" width="5" height="5" fill="#fff"/><rect x="${a+2}" y="${b+2}" width="3" height="3"/>`;
+    for (let i = 0; i < 21; i++) for (let j = 0; j < 21; j++) {
+      const f = (i < 8 && j < 8) || (i < 8 && j > 12) || (i > 12 && j < 8);
+      if (!f && r() > .5) s += `<rect x="${j}" y="${i}" width="1" height="1"/>`;
+    }
+    return `<div class="qrbox"><svg class="qr" viewBox="0 0 21 21" role="img" aria-label="Kode QR pembayaran">${s}${fp(0,0)}${fp(14,0)}${fp(0,14)}</svg><i></i></div>`;
+  }
+
+  function detailMetode() {
+    const info = txt => `<div class="pinfo">${ic('info')}<span>${txt}</span></div>`;
+    if (metode === 'QRIS')
+      return info(`Scan QR code berikut untuk melakukan pembayaran sebesar <b>${rp(t.nominal)}</b>`) + qr(t.id) +
+             `<p class="sub center">Setelah pembayaran berhasil, klik tombol konfirmasi.</p>`;
+    if (metode === 'Transfer Bank')
+      return info(`Transfer <b>${rp(t.nominal)}</b> ke rekening berikut.`) +
+             `<div class="row"><span>Bank</span><b>Bank Jatim</b></div>
+              <div class="row"><span>No. rekening</span><b>0123 4567 89</b></div>
+              <div class="row"><span>Atas nama</span><b>Komite SMKN 2 Kota Mojokerto</b></div>
+              <p class="sub">Setelah transfer berhasil, klik tombol konfirmasi.</p>`;
+    return info('Pilih e-wallet dan masukkan nomor ponsel Anda.') +
+           `<div class="field"><label for="ew">E-wallet</label>
+              <select id="ew"><option>GoPay</option><option>OVO</option><option>DANA</option><option>ShopeePay</option></select>
+              <label for="hp">Nomor ponsel</label>
+              <input id="hp" inputmode="numeric" placeholder="08xxxxxxxxxx" autocomplete="tel">
+              <p id="err" role="alert"></p></div>`;
+  }
+
+  function pesan(judul, isi, tombol) {
+    $('view').innerHTML = `<div class="ptitle"><div><h1>${judul}</h1></div></div>
+      <div class="paybox"><b>${isi}</b>${tombol}</div>`;
+  }
+
+  function draw() {
+    $('view').innerHTML = `
+      <a class="back" href="tagihan.html?id=${t.id}">${ic('left')} Form Pembayaran</a>
+      <div class="ptitle"><div><h1>Form Pembayaran</h1>
+        <p class="sub">${escHtml(t.jenis)} – ${escHtml(t.periode)} • ${rp(t.nominal)}</p></div></div>
+
+      <h3 class="h3">Pilih Metode Pembayaran</h3>
+      <div class="methods" role="group" aria-label="Metode pembayaran">
+        ${[['QRIS','qr'],['Transfer Bank','bank'],['E-Wallet','wallet']].map(([m, i]) =>
+          `<button type="button" class="m" data-m="${m}" aria-pressed="${metode === m}">
+             ${metode === m ? `<span class="tick">${ic('tick')}</span>` : ''}${ic(i)}${m}</button>`).join('')}
+      </div>
+
+      <h3 class="h3">Konfirmasi Pembayaran</h3>
+      <div class="paybox">${detailMetode()}</div>
+      <button class="btn block" id="konfirm">Konfirmasi Pembayaran ${ic('arrow')}</button>`;
+  }
+
+  function konfirmasi() {
+    let label = metode;
+    if (metode === 'E-Wallet') {
+      if (!/^08\d{8,11}$/.test($('hp').value.trim())) {
+        $('err').textContent = 'Nomor ponsel harus diawali 08 dan berisi 10–13 digit.';
+        $('hp').focus();
+        return;
+      }
+      label = `E-Wallet (${$('ew').value})`;
+    }
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const no = Math.max(0, ...DB.riwayat.map(r => parseInt(r.kode.replace(/\D/g, ''), 10) || 0)) + 1;
+    const r = {
+      kode: 'TRX-' + String(no).padStart(4, '0'), tagihanId: t.id, nis: NIS_SISWA,
+      tgl: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`, jam: `${p(d.getHours())}:${p(d.getMinutes())}`,
+      jenis: t.jenis, periode: t.periode, nominal: t.nominal, metode: label,
+      status: 'Menunggu'               // menunggu verifikasi admin
+    };
+    DB.riwayat.unshift(r);
+    t.status = 'Menunggu';
+    saveDB();
+    location.href = 'bukti.html?k=' + r.kode;
+  }
+
+  $('view').addEventListener('click', e => {
+    const m = e.target.closest('[data-m]');
+    if (m) { metode = m.dataset.m; draw(); document.querySelector(`[data-m="${metode}"]`).focus(); return; }
+    if (e.target.closest('#konfirm')) konfirmasi();
+  });
+
+  if (!t) {
+    pesan('Tagihan tidak ditemukan', 'Tagihan yang Anda pilih tidak ada.',
+      `<p class="sub">Silakan pilih tagihan dari daftar.</p><a class="btn" href="tagihan.html">Ke daftar tagihan</a>`);
+  } else if (t.status !== 'Belum Bayar') {
+    pesan('Form Pembayaran', t.status === 'Lunas' ? 'Tagihan ini sudah lunas.' : 'Pembayaran tagihan ini sedang menunggu verifikasi admin.',
+      `<p class="sub">Tidak ada pembayaran yang perlu dilakukan untuk tagihan ${escHtml(t.jenis)} – ${escHtml(t.periode)}.</p>
+       <p style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><a class="btn" href="riwayat.html">Lihat riwayat</a><a class="btn soft" href="tagihan.html">Kembali ke tagihan</a></p>`);
+  } else {
+    draw();
+  }
+</script>
+</body>
+</html>

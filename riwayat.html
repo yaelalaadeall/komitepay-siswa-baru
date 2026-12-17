@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riwayat Pembayaran - KomitePay</title>
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+  <header class="nav" id="nav"></header>
+  <div class="inner">
+    <section class="box">
+      <div class="ptitle">
+        <div><h1>Riwayat Pembayaran</h1><p class="sub">Riwayat transaksi pembayaran Anda</p></div>
+      </div>
+      <div class="tools">
+        <input type="search" id="cari" placeholder="Cari riwayat..." aria-label="Cari riwayat">
+        <div class="chips" id="chips">
+          <button class="on" data-f="">Semua</button>
+          <button data-f="Menunggu">Menunggu</button>
+          <button data-f="Berhasil">Berhasil</button>
+          <button data-f="Ditolak">Ditolak</button>
+        </div>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Tanggal</th><th>Jenis Tagihan</th><th>Nominal</th><th>Metode</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table>
+      </div>
+      <div class="pg" id="pg"></div>
+    </section>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dt">
+  <h2 id="dt">Hapus riwayat?</h2>
+  <p class="sub" id="dp"></p>
+  <div class="mact">
+    <button type="button" class="btn soft" id="no">Batal</button>
+    <button type="button" class="btn danger" id="yes">Hapus</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderLayout('riwayat');
+  const PER = 5;
+  let page = 1, filter = '', delK = null, delBtn = null;
+
+  function render() {
+    const q = $('cari').value.toLowerCase();
+    const f = riwayatSiswa().filter(r =>
+      (!filter || r.status === filter) && Object.values(r).join(' ').toLowerCase().includes(q));
+    const n = Math.max(1, Math.ceil(f.length / PER));
+    page = Math.min(page, n);
+
+    $('tb').innerHTML = f.slice((page - 1) * PER, page * PER).map(r => `
+      <tr>
+        <td>${r.tgl}<small>${r.jam}</small></td>
+        <td><b>${escHtml(r.jenis)}</b><small>${escHtml(r.periode || '')}</small></td>
+        <td>${rp(r.nominal)}</td>
+        <td>${escHtml(r.metode)}</td>
+        <td>${badge(r.status)}</td>
+        <td class="act">
+          <a class="eye" href="bukti.html?k=${r.kode}" aria-label="Lihat bukti ${r.kode}" title="Lihat bukti">${ic('eye')}</a>
+          ${r.status === 'Menunggu' ? '' :
+            `<button class="eye del" data-k="${r.kode}" aria-label="Hapus riwayat ${r.kode}" title="Hapus">${ic('trash')}</button>`}
+        </td>
+      </tr>`).join('') ||
+      `<tr><td colspan="6" class="empty">${riwayatSiswa().length ? 'Tidak ada riwayat yang cocok.' : 'Belum ada riwayat pembayaran.'}</td></tr>`;
+
+    $('pg').innerHTML = n < 2 ? '' :
+      `<button data-p="${Math.max(1, page - 1)}" aria-label="Sebelumnya">‹</button>` +
+      Array.from({ length: n }, (_, i) => `<button class="${i + 1 === page ? 'on' : ''}" data-p="${i + 1}">${i + 1}</button>`).join('') +
+      `<button data-p="${Math.min(n, page + 1)}" aria-label="Berikutnya">›</button>`;
+  }
+
+  $('cari').oninput = () => { page = 1; render(); };
+  $('chips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    $('chips').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); filter = b.dataset.f; page = 1; render();
+  });
+  $('pg').onclick = e => { const b = e.target.closest('[data-p]'); if (b) { page = +b.dataset.p; render(); } };
+
+  $('tb').onclick = e => {
+    const b = e.target.closest('.del');
+    if (!b) return;
+    const r = DB.riwayat.find(x => x.kode === b.dataset.k);
+    if (!r) return;
+    delK = r.kode; delBtn = b;
+    $('dp').textContent = `${r.jenis} • ${rp(r.nominal)} • ${r.tgl} (${r.kode}) akan dihapus dari riwayat dan tidak bisa dikembalikan.`;
+    $('dlg').showModal();
+    $('no').focus();
+  };
+  $('no').onclick = () => $('dlg').close();
+  $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
+  $('dlg').addEventListener('close', () => { if (delBtn && document.contains(delBtn)) delBtn.focus(); delBtn = null; });
+  $('yes').onclick = () => {
+    const i = DB.riwayat.findIndex(x => x.kode === delK);
+    if (i > -1) DB.riwayat.splice(i, 1);
+    saveDB(); delBtn = null; $('dlg').close(); render(); toast('Riwayat dihapus');
+  };
+
+  render();
+</script>
+</body>
+</html>

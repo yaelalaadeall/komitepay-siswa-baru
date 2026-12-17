@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bukti Pembayaran - KomitePay</title>
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+  <header class="nav" id="nav"></header>
+  <div class="inner">
+    <section class="box" id="view"></section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderLayout('riwayat');
+
+  const k = new URLSearchParams(location.search).get('k');
+  const r = riwayatSiswa().find(x => x.kode === k);
+
+  // Tampilan bukti mengikuti status verifikasi admin
+  const STATE = {
+    Berhasil: { cls: 's-ok',   icon: 'tick',  judul: 'Pembayaran Berhasil!',  sub: 'Terima kasih telah melakukan pembayaran' },
+    Menunggu: { cls: 's-wait', icon: 'clock', judul: 'Menunggu Verifikasi',   sub: 'Pembayaran Anda sudah terkirim dan sedang diperiksa admin.' },
+    Ditolak:  { cls: 's-no',   icon: 'x',     judul: 'Pembayaran Ditolak',    sub: 'Pembayaran tidak dapat diverifikasi oleh admin.' }
+  };
+
+  function aksi(r) {
+    const kembali = `<a class="btn soft block" href="riwayat.html">Kembali ke Riwayat</a>`;
+    if (r.status === 'Berhasil')
+      return `<button class="btn block" id="cetak">${ic('download')} Download Bukti</button>` + kembali;
+    if (r.status === 'Ditolak') {
+      const t = TAGIHAN.find(x => x.id === r.tagihanId);
+      const ulang = t && t.status === 'Belum Bayar'
+        ? `<a class="btn block" href="pembayaran.html?id=${t.id}">Bayar Ulang ${ic('arrow')}</a>` : '';
+      return ulang + kembali;
+    }
+    return `<div class="note"><span class="ni">${ic('info')}</span>Bukti dapat diunduh setelah pembayaran diverifikasi admin.</div>` + kembali;
+  }
+
+  if (!r) {
+    $('view').innerHTML = `<div class="ptitle"><div><h1>Bukti Pembayaran</h1></div></div>
+      <div class="empty">Bukti pembayaran tidak ditemukan.<br><br><a class="btn" href="riwayat.html">Ke riwayat pembayaran</a></div>`;
+  } else {
+    const s = STATE[r.status] || STATE.Menunggu;
+    $('view').innerHTML = `
+      <a class="back noprint" href="riwayat.html">${ic('left')} Bukti Pembayaran</a>
+      <div class="proof">
+        <div>
+          <div class="rc">
+            <div class="brandline">KomitePay • Bukti Pembayaran</div>
+            <div class="seal ${s.cls}">${ic(s.icon)}</div>
+            <h2>${s.judul}</h2>
+            <p class="sub">${s.sub}</p>
+            <div class="row"><span>Kode Transaksi</span><b>${r.kode}</b></div>
+            <div class="row"><span>Tanggal</span><b>${r.tgl} ${r.jam}</b></div>
+            <div class="row"><span>Jenis Tagihan</span><b>${escHtml(r.jenis)}</b></div>
+            <div class="row"><span>Periode</span><b>${escHtml(r.periode || '-')}</b></div>
+            <div class="row"><span>Nominal</span><b>${rp(r.nominal)}</b></div>
+            <div class="row"><span>Metode</span><b>${escHtml(r.metode)}</b></div>
+            <div class="row"><span>Status</span><b>${badge(r.status)}</b></div>
+          </div>
+          <div class="acts noprint">${aksi(r)}</div>
+        </div>
+        <div class="illus" aria-hidden="true">
+          <svg viewBox="0 0 260 300"><g transform="rotate(8 130 150)"><rect x="40" y="30" width="170" height="220" rx="16" fill="#fff" stroke="#b9cff7" stroke-width="3"/><circle cx="75" cy="70" r="12" fill="#7aa7f5"/><rect x="95" y="62" width="80" height="8" rx="4" fill="#bcd2fa"/><rect x="60" y="105" width="130" height="8" rx="4" fill="#d3e1fb"/><rect x="60" y="130" width="130" height="8" rx="4" fill="#d3e1fb"/><rect x="60" y="155" width="90" height="8" rx="4" fill="#d3e1fb"/></g><circle cx="190" cy="230" r="38" fill="#22c55e"/><path d="M172 230l13 13 24-26" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>`;
+    const c = $('cetak'); if (c) c.onclick = () => window.print();
+  }
+</script>
+</body>
+</html>

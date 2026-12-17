@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="images/logo.png"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/admin.css"><title>Masuk - KomitePay</title></head><body class="a">
+<div class="login">
+ <div class="id"><img src="images/logo.png" alt="Logo"><h1>KomitePay</h1><p>Sistem Administrasi dan Pembayaran<br>Komite Sekolah</p></div>
+ <form id="f"><h2>Masuk ke KomitePay</h2><small>Silakan login untuk melanjutkan</small>
+  <div class="tabs"><button type="button" class="btn" data-r="siswa">Siswa</button><button type="button" class="btn ghost" data-r="admin">Admin</button></div>
+  <input id="u" placeholder="Username / NIS" required><input id="p" type="password" placeholder="Password" required>
+  <label><input type="checkbox" style="width:auto" onchange="p.type=this.checked?'text':'password'"> Tampilkan password</label>
+  <button class="btn">Masuk</button><small id="hint">Demo siswa: 12345 / siswa123</small><small id="err" role="alert" style="color:var(--red)"></small>
+ </form></div>
+<script>
+let role='siswa';
+const akun={siswa:['12345','siswa123','index.html'],admin:['admin','admin123','admin.html']};
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{role=b.dataset.r;document.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('ghost',x!==b));hint.textContent='Demo '+role+': '+akun[role][0]+' / '+akun[role][1];err.textContent=''});
+f.onsubmit=e=>{e.preventDefault();const [user,pass,url]=akun[role];if(u.value===user&&p.value===(role==='siswa'&&(()=>{try{return localStorage.getItem('kp_pw')}catch(e){}})()||pass))location.href=url;else err.textContent='Username atau password salah.'};
+</script></body></html>

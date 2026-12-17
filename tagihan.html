@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagihan - KomitePay</title>
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+  <header class="nav" id="nav"></header>
+
+  <div class="inner">
+    <!-- Daftar tagihan -->
+    <section class="box" id="list-view">
+      <div class="ptitle">
+        <div><h1>Daftar Tagihan</h1><p class="sub">Berikut daftar tagihan yang harus dibayar</p></div>
+      </div>
+      <div class="tools">
+        <input type="search" id="cari" placeholder="Cari tagihan...">
+        <div class="chips" id="chips">
+          <button class="on" data-f="">Semua</button>
+          <button data-f="Belum Bayar">Belum Bayar</button>
+          <button data-f="Menunggu">Menunggu</button>
+          <button data-f="Lunas">Lunas</button>
+        </div>
+      </div>
+      <div id="bills"></div>
+      <div class="note"><span class="ni" id="i-info"></span>Pastikan untuk membayar tagihan sesuai periode yang tertera.</div>
+    </section>
+
+    <!-- Detail tagihan -->
+    <section class="box hidden" id="detail-view">
+      <button class="back" id="back"></button>
+      <div class="detail-top">
+        <div class="di" id="d-icon"></div>
+        <div style="flex:1">
+          <div class="sub" id="d-jenis"></div>
+          <div class="sub" id="d-periode"></div>
+          <h2 id="d-nominal"></h2>
+        </div>
+        <span id="d-badge"></span>
+      </div>
+      <h3 style="margin-bottom:6px;font-size:18px">Rincian Tagihan</h3>
+      <div class="dl" id="d-rincian"></div>
+      <div style="margin-top:20px"><button class="btn block" id="bayar">Lanjutkan Pembayaran</button></div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderLayout('tagihan');
+  let filter = '';
+  $('i-info').innerHTML = ic('info');
+  $('back').innerHTML = ic('left') + ' Detail Tagihan';
+  $('d-icon').innerHTML = ic('file');
+
+  function renderList() {
+    const q = $('cari').value.toLowerCase();
+    const list = TAGIHAN.filter(t => (!filter || t.status === filter) && t.jenis.toLowerCase().includes(q));
+    $('bills').innerHTML = list.map(t => `
+      <div class="bill" onclick="openDetail(${t.id})">
+        <div class="di">${ic('file')}</div>
+        <div class="info"><b>${t.jenis}</b><small>Periode: ${t.periode}</small></div>
+        <div class="amt">${rp(t.nominal)}</div>
+        ${badge(t.status)} <span style="color:var(--muted)">${ic('chev')}</span>
+      </div>`).join('') || '<div class="empty">Tidak ada tagihan ditemukan</div>';
+  }
+
+  function openDetail(id) {
+    const t = TAGIHAN.find(x => x.id === id);
+    if (!t) return;
+    $('d-jenis').textContent = t.jenis;
+    $('d-periode').textContent = 'Periode: ' + t.periode;
+    $('d-nominal').textContent = rp(t.nominal);
+    $('d-badge').innerHTML = badge(t.status);
+    $('d-rincian').innerHTML = [
+      ['Jenis Tagihan', t.jenis], ['Periode', t.periode], ['Nominal', rp(t.nominal)], ['Status', t.status]
+    ].map(([k, v]) => `<div class="k">${k}</div><div>${v}</div>`).join('');
+    const btn = $('bayar');
+    btn.disabled = t.status !== 'Belum Bayar';
+    btn.textContent = t.status === 'Lunas' ? 'Tagihan Sudah Lunas' :
+                      t.status === 'Menunggu' ? 'Menunggu Verifikasi' : 'Lanjutkan Pembayaran';
+    btn.onclick = () => { location.href = 'pembayaran.html?id=' + t.id; };
+    $('list-view').classList.add('hidden');
+    $('detail-view').classList.remove('hidden');
+    history.replaceState(null, '', '?id=' + id);
+  }
+
+  function closeDetail() {
+    $('detail-view').classList.add('hidden');
+    $('list-view').classList.remove('hidden');
+    history.replaceState(null, '', 'tagihan.html');
+  }
+
+  $('cari').oninput = renderList;
+  $('chips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    $('chips').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); filter = b.dataset.f; renderList();
+  });
+  $('back').onclick = closeDetail;
+
+  renderList();
+  const id = new URLSearchParams(location.search).get('id');
+  if (id) openDetail(+id);
+</script>
+</body>
+</html>

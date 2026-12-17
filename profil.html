@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profil - KomitePay</title>
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+  <header class="nav" id="nav"></header>
+  <div class="inner">
+    <section class="box">
+      <div class="ptitle" style="justify-content:flex-start;align-items:center">
+        <a class="btn soft" href="index.html" aria-label="Kembali ke dashboard" id="kembali"></a>
+        <div><h1>Profil Saya</h1><p class="sub">Informasi akun Anda.</p></div>
+      </div>
+      <div class="pgrid">
+        <div class="pcard pava">
+          <div class="avatar" id="av"></div>
+          <b id="pn"></b><small id="pnis"></small><small id="pkelas"></small>
+          <button class="btn soft" id="foto"></button>
+          <input type="file" id="file" accept="image/*" hidden>
+        </div>
+        <div>
+          <div class="pcard"><h3>Data Pribadi</h3><div id="dt"></div></div>
+          <div class="pcard"><h3>Pengaturan Akun</h3>
+            <div class="pact"><button class="btn soft" id="pw"></button><a class="btn soft" href="login.html" id="out"></a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog class="dlg" id="dlg">
+  <h2>Ubah Password</h2>
+  <div class="field">
+    <label for="lama">Password lama</label><input id="lama" type="password" autocomplete="current-password">
+    <label for="baru">Password baru</label><input id="baru" type="password" autocomplete="new-password">
+    <p id="err" role="alert"></p>
+  </div>
+  <div class="mact"><button type="button" class="btn soft" id="batal">Batal</button><button type="button" class="btn" id="simpan">Simpan</button></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderLayout('profil');
+  const sw = { ...SISWA, ...(DB.siswa.find(s => String(s.nis) === NIS_SISWA) || {}) };
+  $('kembali').innerHTML = ic('left');
+  $('foto').innerHTML = ic('user') + ' Ubah Foto';
+  $('pw').innerHTML = ic('lock') + ' Ubah Password';
+  $('out').innerHTML = ic('left') + ' Keluar Akun';
+  const av = $('av');
+  if (FOTO) av.style.background = `url(${FOTO}) center/cover`; else av.textContent = sw.nama[0];
+  $('pn').textContent = sw.nama;
+  $('pnis').textContent = 'NIS: ' + sw.nis;
+  $('pkelas').textContent = sw.kelas || '-';
+  $('dt').innerHTML = [['Nama Lengkap', sw.nama], ['Kelas', sw.kelas], ['Jurusan', sw.jurusan], ['Email', sw.email]]
+    .map(([k, v]) => `<div class="row"><span>${k}</span><b>${escHtml(v || '-')}</b></div>`).join('');
+
+  // Ubah foto: diperkecil lalu disimpan di browser
+  $('foto').onclick = () => $('file').click();
+  $('file').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 200;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 200, 200);
+      try { localStorage.setItem('kp_foto', c.toDataURL('image/jpeg', .8)); location.reload(); } catch (err) { toast('Gagal menyimpan foto'); }
+    };
+    img.onerror = () => toast('File bukan gambar yang valid');
+    img.src = URL.createObjectURL(f);
+  };
+
+  // Ubah password (berlaku untuk login siswa demo)
+  const pwSekarang = () => { try { return localStorage.getItem('kp_pw'); } catch (e) {} } ;
+  $('pw').onclick = () => { $('lama').value = $('baru').value = ''; $('err').textContent = ''; $('dlg').showModal(); $('lama').focus(); };
+  $('batal').onclick = () => $('dlg').close();
+  $('simpan').onclick = () => {
+    if ($('lama').value !== (pwSekarang() || 'siswa123')) { $('err').textContent = 'Password lama salah.'; return; }
+    if ($('baru').value.length < 6) { $('err').textContent = 'Password baru minimal 6 karakter.'; return; }
+    try { localStorage.setItem('kp_pw', $('baru').value); } catch (e) { $('err').textContent = 'Gagal menyimpan.'; return; }
+    $('dlg').close(); toast('Password berhasil diubah');
+  };
+</script>
+</body>
+</html>

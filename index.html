@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Siswa - KomitePay</title>
+<link rel="icon" href="images/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+  <header class="nav" id="nav"></header>
+
+  <section class="hero">
+    <div class="photo"></div>
+    <div class="txt">
+      <span class="spark">✦</span>
+      <div class="hi">Selamat Datang di</div>
+      <div class="title">KomitePay</div>
+      <p>Masuk untuk melihat informasi tagihan<br>dan melakukan pembayaran dengan mudah.</p>
+      <a class="btn white" href="tagihan.html">Lihat Tagihan <span id="arrow"></span></a>
+    </div>
+  </section>
+
+  <section class="content">
+    <div>
+      <div class="sec">Ringkasan Tagihan</div>
+      <div class="sgrid">
+        <div class="sc"><div class="ci" style="background:#dce8ff;color:var(--blue)" id="i-total"></div><div><small>Total Tagihan</small><b id="total"></b></div></div>
+        <div class="sc"><div class="ci" style="background:#d6f1e1;color:var(--green)" id="i-status"></div><div><small>Status Pembayaran</small><span id="status"></span></div></div>
+        <div class="sc"><div class="ci" style="background:#e1e3ff;color:#4a4fd8" id="i-per"></div><div><small>Periode</small><b id="periode"></b></div></div>
+      </div>
+
+      <div class="sec">Menu Cepat</div>
+      <div class="quick">
+        <a href="tagihan.html"><span class="qi" id="q1"></span>Bayar Tagihan</a>
+        <a href="riwayat.html"><span class="qi" id="q2"></span>Riwayat Pembayaran</a>
+        <a href="profil.html"><span class="qi" id="q3"></span>Profil</a>
+      </div>
+    </div>
+
+    <div class="ann">
+      <div class="top"><span class="mi" id="i-mega"></span><h3>Pengumuman</h3><a class="link" href="#" id="all-news">Lihat Semua →</a></div>
+      <p id="news-text"></p>
+      <small><span id="i-cal"></span><span id="news-date"></span></small>
+      <div class="dots" id="dots"></div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+  renderLayout('dashboard');
+
+  // Ikon
+  $('arrow').innerHTML = ic('arrow');
+  $('i-total').innerHTML = ic('file');
+  $('i-status').innerHTML = ic('check');
+  $('i-per').innerHTML = ic('cal');
+  $('q1').innerHTML = ic('wallet');
+  $('q2').innerHTML = ic('history');
+  $('q3').innerHTML = ic('user');
+  $('i-mega').innerHTML = ic('mega');
+  $('i-cal').innerHTML = ic('cal');
+  document.querySelectorAll('.quick [data-soon]').forEach(a => a.onclick = e => { e.preventDefault(); toast('Halaman ini belum dibuat'); });
+  $('all-news').onclick = e => { e.preventDefault(); toast('Halaman pengumuman belum dibuat'); };
+
+  // Ringkasan tagihan
+  const total = TAGIHAN.reduce((a, t) => a + t.nominal, 0);
+  const lunas = TAGIHAN.every(t => t.status === 'Lunas');
+  $('total').textContent = rp(total);
+  $('status').innerHTML = lunas ? badge('Lunas') : badge('Belum Bayar').replace('Belum Bayar', 'Belum Lunas');
+  $('periode').textContent = 'Des 2026';
+
+  // Pengumuman (geser otomatis)
+  let n = 0;
+  function showNews(i) {
+    n = i;
+    $('news-text').textContent = PENGUMUMAN[i].teks;
+    $('news-date').textContent = PENGUMUMAN[i].tanggal;
+    $('dots').innerHTML = PENGUMUMAN.map((_, k) => `<span class="${k === i ? 'on' : ''}" data-i="${k}"></span>`).join('');
+    $('dots').querySelectorAll('span').forEach(s => s.onclick = () => showNews(+s.dataset.i));
+  }
+  showNews(0);
+  setInterval(() => showNews((n + 1) % PENGUMUMAN.length), 5000);
+</script>
+</body>
+</html>
